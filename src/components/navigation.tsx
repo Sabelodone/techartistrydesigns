@@ -10,6 +10,7 @@ import {
   Instagram,
   ExternalLink,
   Sparkles,
+  X,
 } from "lucide-react";
 import Image from "next/image";
 
@@ -36,8 +37,8 @@ export function Navigation({ onSectionClick }: NavigationProps) {
   const [activeSection, setActiveSection] = useState("home");
 
   const throttleRef = useRef<number | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
-  // Memoize nav items
   const navItems = useMemo(
     () => [
       { id: "home", label: "Home", description: "Back to top", icon: "🏠" },
@@ -50,7 +51,6 @@ export function Navigation({ onSectionClick }: NavigationProps) {
     []
   );
 
-  // Memoize social links
   const socialLinks: SocialLink[] = useMemo(
     () => [
       {
@@ -69,29 +69,22 @@ export function Navigation({ onSectionClick }: NavigationProps) {
     []
   );
 
-  // Set client
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
+  useEffect(() => setIsClient(true), []);
 
-  // Scroll detection
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 50);
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Window resize
   useEffect(() => {
     if (!isClient) return;
-
     const updateWidth = () => setWindowWidth(window.innerWidth);
     updateWidth();
     window.addEventListener("resize", updateWidth);
     return () => window.removeEventListener("resize", updateWidth);
   }, [isClient]);
 
-  // Mouse movement for particles
   useEffect(() => {
     if (!isClient) return;
     const updateMouse = (e: MouseEvent) => {
@@ -105,7 +98,6 @@ export function Navigation({ onSectionClick }: NavigationProps) {
     return () => window.removeEventListener("mousemove", updateMouse);
   }, [isMenuOpen, isClient]);
 
-  // Generate particles
   useEffect(() => {
     if (!isClient) return;
     const generated = Array.from({ length: 20 }).map(() => ({
@@ -117,7 +109,6 @@ export function Navigation({ onSectionClick }: NavigationProps) {
     setParticles(generated);
   }, [isClient]);
 
-  // Highlight active section
   useEffect(() => {
     if (!isClient) return;
 
@@ -134,6 +125,17 @@ export function Navigation({ onSectionClick }: NavigationProps) {
     window.addEventListener("scroll", scrollHandler, { passive: true });
     return () => window.removeEventListener("scroll", scrollHandler);
   }, [isClient, navItems]);
+
+  // Close menu when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node) && isMenuOpen) {
+        setIsMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isMenuOpen]);
 
   const handleSectionClick = (sectionId: string) => {
     onSectionClick(sectionId);
@@ -153,29 +155,30 @@ export function Navigation({ onSectionClick }: NavigationProps) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             {/* Logo */}
-           <div
-  className={`flex justify-end items-center cursor-pointer transition-transform duration-500 ${
-    isScrolled ? "scale-90" : "scale-100"
-  }`}
-  onClick={() => handleSectionClick("home")}
->
-  <Image
-    src="/Logo.png"
-    alt="TechArtistry Logo"
-    width={160} // keep width fixed
-    height={64} // keep height fixed
-    className="transition-transform duration-500"
-  />
-</div>
-
+            <div
+              className={`flex items-center cursor-pointer transition-transform duration-500 ${
+                isScrolled ? "scale-90" : "scale-100"
+              } ${isMenuOpen ? "hidden md:flex" : "flex"}`} // Hide logo on mobile when sidebar open
+              onClick={() => handleSectionClick("home")}
+            >
+              <div className="relative w-32 h-10 md:w-40 md:h-12">
+                <Image
+                  src="/Logo.png"
+                  alt="TechArtistry Logo"
+                  fill
+                  className="object-contain"
+                  priority
+                />
+              </div>
+            </div>
 
             {/* Desktop Links */}
-            <div className="hidden md:flex items-center space-x-8">
+            <div className="hidden md:flex items-center space-x-6 lg:space-x-8">
               {navItems.map((item) => (
                 <button
                   key={item.id}
                   onClick={() => handleSectionClick(item.id)}
-                  className={`relative transition-colors duration-300 group ${
+                  className={`relative transition-colors duration-300 group px-2 py-1 ${
                     activeSection === item.id
                       ? "text-yellow-500 font-semibold"
                       : "text-slate-300 hover:text-yellow-500"
@@ -191,7 +194,7 @@ export function Navigation({ onSectionClick }: NavigationProps) {
             <div className="hidden md:block">
               <Button
                 onClick={() => handleSectionClick("contact")}
-                className="bg-gradient-to-r from-yellow-500 to-purple-600 text-white hover:from-yellow-600 hover:to-purple-700 transform hover:scale-105 transition-all duration-300"
+                className="bg-gradient-to-r from-yellow-500 to-purple-600 text-white hover:from-yellow-600 hover:to-purple-700 transform hover:scale-105 transition-all duration-300 shadow-lg hover:shadow-yellow-500/20"
               >
                 Get In Touch
               </Button>
@@ -199,12 +202,12 @@ export function Navigation({ onSectionClick }: NavigationProps) {
 
             {/* Mobile Toggle */}
             <button
-              className="md:hidden text-slate-300 hover:text-yellow-500 transition duration-300"
+              className="md:hidden text-slate-300 hover:text-yellow-500 transition duration-300 p-1 rounded-lg"
               onClick={() => setIsMenuOpen((prev) => !prev)}
               aria-label="Toggle menu"
               aria-expanded={isMenuOpen}
             >
-              <Menu className="w-6 h-6" />
+              {isMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
           </div>
         </div>
@@ -216,9 +219,11 @@ export function Navigation({ onSectionClick }: NavigationProps) {
           className={`fixed inset-0 z-40 transition-opacity duration-700 md:hidden ${
             isMenuOpen ? "opacity-100 visible" : "opacity-0 invisible"
           }`}
-          onClick={() => setIsMenuOpen(false)}
         >
-          <div className="absolute inset-0 bg-gradient-to-br from-black/80 via-purple-900/20 to-yellow-900/20 backdrop-blur-xl" />
+          <div
+            className="absolute inset-0 bg-gradient-to-br from-black/80 via-purple-900/20 to-yellow-900/20 backdrop-blur-xl"
+            onClick={() => setIsMenuOpen(false)}
+          />
 
           {/* Radial gradient */}
           {isMenuOpen && (
@@ -249,74 +254,82 @@ export function Navigation({ onSectionClick }: NavigationProps) {
           </div>
 
           {/* Sidebar */}
-          <div className="fixed top-0 right-0 w-80 h-full z-50 bg-slate-900/95 rounded-l-3xl backdrop-blur-2xl p-6 flex flex-col">
-            <div className="flex items-center justify-between mb-6">
-              <Image src="/Logo.png" alt="Logo" width={120} height={40} />
-            </div>
-
+          <div
+            ref={menuRef}
+            className={`fixed top-0 right-0 w-72 sm:w-80 h-full z-50 bg-slate-900/95 backdrop-blur-2xl p-6 flex flex-col rounded-l-3xl transform transition-transform duration-500 ease-in-out ${
+              isMenuOpen ? "translate-x-0" : "translate-x-full"
+            }`}
+          >
             {/* Nav Links */}
-            <div className="flex-1 overflow-y-auto space-y-4">
+            <div className="flex-1 overflow-y-auto space-y-3">
               {navItems.map((item) => (
                 <button
                   key={item.id}
                   onClick={() => handleSectionClick(item.id)}
-                  className="w-full text-left p-4 rounded-2xl hover:bg-gradient-to-r hover:from-yellow-500/10 hover:to-purple-500/10 border border-transparent hover:border-yellow-500/30 text-slate-200 hover:text-yellow-500 transition-all duration-300"
+                  className={`w-full text-left p-4 rounded-xl transition-all duration-300 flex justify-between items-center group ${
+                    activeSection === item.id
+                      ? "bg-gradient-to-r from-yellow-500/20 to-purple-500/20 border border-yellow-500/30 text-yellow-500"
+                      : "border border-transparent hover:border-yellow-500/30 text-slate-200 hover:text-yellow-500 hover:bg-gradient-to-r hover:from-yellow-500/10 hover:to-purple-500/10"
+                  }`}
                 >
-                  <div className="flex justify-between items-center">
-                    <div className="flex gap-3">
-                      <span className="text-xl">{item.icon}</span>
-                      <div>
-                        <div className="font-semibold">{item.label}</div>
-                        <div className="text-xs text-slate-400">{item.description}</div>
+                  <div className="flex gap-3 items-center">
+                    <span className="text-xl">{item.icon}</span>
+                    <div>
+                      <div className="font-medium">{item.label}</div>
+                      <div className="text-xs text-slate-400 group-hover:text-slate-300">
+                        {item.description}
                       </div>
                     </div>
-                    <ExternalLink className="w-4 h-4 text-slate-500 group-hover:text-purple-400" />
                   </div>
+                  <ExternalLink className="w-4 h-4 text-slate-500 group-hover:text-purple-400 transition-colors" />
                 </button>
               ))}
 
-              {/* Contact */}
-              <a
-                href="mailto:info@techartistry.com"
-                className="flex items-center gap-3 text-slate-400 hover:text-yellow-500 mt-6 text-sm"
-              >
-                <Mail className="w-4 h-4" />
-                info@techartistry.com
-              </a>
-              <a
-                href="tel:+27872659485"
-                className="flex items-center gap-3 text-slate-400 hover:text-yellow-500 text-sm"
-              >
-                <Phone className="w-4 h-4" />
-                +27 (87) 265-9485
-              </a>
+              <div className="pt-6 mt-6 border-t border-slate-800">
+                {/* Contact */}
+                <a
+                  href="mailto:info@techartistry.com"
+                  className="flex items-center gap-3 text-slate-400 hover:text-yellow-500 mb-3 text-sm transition-colors"
+                >
+                  <Mail className="w-4 h-4" />
+                  info@techartistry.com
+                </a>
+                <a
+                  href="tel:+27872659485"
+                  className="flex items-center gap-3 text-slate-400 hover:text-yellow-500 text-sm transition-colors mb-6"
+                >
+                  <Phone className="w-4 h-4" />
+                  +27 (87) 265-9485
+                </a>
 
-              {/* Social Icons */}
-              <div className="mt-6 flex space-x-3">
-                {socialLinks.map((social) => (
-                  <a
-                    key={social.label}
-                    href={social.href}
-                    rel="noopener noreferrer"
-                    target="_blank"
-                    className={`p-3 rounded-2xl bg-slate-800/30 text-slate-400 ${social.color} hover:bg-slate-700/50 transition-transform duration-300 hover:scale-110`}
-                  >
-                    <social.icon className="w-5 h-5" />
-                  </a>
-                ))}
+                {/* Social Icons */}
+                <div className="flex space-x-3">
+                  {socialLinks.map((social) => (
+                    <a
+                      key={social.label}
+                      href={social.href}
+                      rel="noopener noreferrer"
+                      target="_blank"
+                      className={`p-3 rounded-xl bg-slate-800/30 text-slate-400 ${social.color} hover:bg-slate-700/50 transition-all duration-300 hover:scale-110`}
+                      aria-label={social.label}
+                    >
+                      <social.icon className="w-5 h-5" />
+                    </a>
+                  ))}
+                </div>
               </div>
             </div>
 
             {/* Footer Button */}
-            <div className="mt-6">
+            <div className="mt-6 pt-6 border-t border-slate-800">
               <Button
-                className="w-full bg-gradient-to-r from-yellow-500 to-purple-600 text-white hover:from-yellow-600 hover:to-purple-700 transform hover:scale-105 transition-all duration-300 rounded-2xl"
+                className="w-full bg-gradient-to-r from-yellow-500 to-purple-600 text-white hover:from-yellow-600 hover:to-purple-700 transform hover:scale-105 transition-all duration-300 rounded-xl py-3 text-sm font-medium shadow-lg hover:shadow-yellow-500/20"
                 onClick={() => handleSectionClick("contact")}
               >
                 <Sparkles className="w-4 h-4 mr-2" />
                 Start Your Project
               </Button>
-              <p className="text-xs text-slate-500 text-center mt-2">© 2024 TechArtistry</p>
+              <p className="text-xs text-slate-500 text-center mt-3">© 2024 TechArtistry</p>
             </div>
           </div>
         </div>
